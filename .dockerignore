@@ -1,0 +1,36 @@
+# =============================================================================
+# PayStream — Docker Build Ignore Rules
+# Exclude non-build artifacts to keep Docker context small and fast
+# =============================================================================
+
+# Version control & IDEs
+.git/
+**/.git/
+.gitignore
+.gitattributes
+.idea/
+**/.idea/
+*.iml
+**/*.iml
+.vscode/
+
+# Local build artifacts
+**/target/
+build/
+**/build/
+*.log
+logs/
+
+# Documentation & local notes
+doc/
+docs/
+memory/
+checkstyle/
+k6/
+scripts/
+*.md
+*.docx
+
+# Environment files
+.env
+.env.*

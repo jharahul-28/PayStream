@@ -1,19 +1,31 @@
-# Multi-stage build — JDK builder discarded; only JRE in runtime image
+# Multi-stage build — builder image is discarded after compilation
 FROM eclipse-temurin:21-jdk-alpine AS builder
 
 WORKDIR /build
-COPY pom.xml ./pom.xml
-COPY ../pom.xml ../pom.xml
-COPY src ./src
-RUN ./mvnw -f ../pom.xml package -pl paystream-settlement-service -am -DskipTests
 
+# Copy Maven wrapper & root POM for dependency management
+COPY .mvn/ .mvn/
+COPY mvnw pom.xml ./
+
+# Copy shared library and settlement-service module
+COPY paystream-common/ paystream-common/
+COPY paystream-settlement-service/ paystream-settlement-service/
+
+# Install common dependency, then package settlement-service
+RUN chmod +x mvnw \
+    && ./mvnw clean install -f paystream-common/pom.xml -DskipTests \
+    && ./mvnw clean package -f paystream-settlement-service/pom.xml -DskipTests
+
+# ---------------------------------------------------------------------------
+# Runtime image — minimal JRE, non-root user
+# ---------------------------------------------------------------------------
 FROM eclipse-temurin:21-jre-alpine
 
 RUN addgroup -S paystream && adduser -S paystream -G paystream
 
 WORKDIR /app
 
-COPY --from=builder /build/target/*.jar app.jar
+COPY --from=builder /build/paystream-settlement-service/target/*.jar app.jar
 
 USER paystream
 

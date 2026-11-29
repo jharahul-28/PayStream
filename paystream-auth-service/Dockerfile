@@ -3,15 +3,18 @@ FROM eclipse-temurin:21-jdk-alpine AS builder
 
 WORKDIR /build
 
-# Copy only the files needed for Maven dependency resolution first (layer caching)
-COPY pom.xml ./pom.xml
-COPY ../pom.xml ../pom.xml
+# Copy Maven wrapper & root POM for dependency management
+COPY .mvn/ .mvn/
+COPY mvnw pom.xml ./
 
-# Copy source
-COPY src ./src
+# Copy shared library and auth-service module
+COPY paystream-common/ paystream-common/
+COPY paystream-auth-service/ paystream-auth-service/
 
-# Build without running tests (tests run separately in CI)
-RUN ./mvnw -f ../pom.xml package -pl paystream-auth-service -am -DskipTests
+# Install common dependency, then package auth-service
+RUN chmod +x mvnw \
+    && ./mvnw clean install -f paystream-common/pom.xml -DskipTests \
+    && ./mvnw clean package -f paystream-auth-service/pom.xml -DskipTests
 
 # ---------------------------------------------------------------------------
 # Runtime image — minimal JRE, non-root user
@@ -22,7 +25,7 @@ RUN addgroup -S paystream && adduser -S paystream -G paystream
 
 WORKDIR /app
 
-COPY --from=builder /build/target/*.jar app.jar
+COPY --from=builder /build/paystream-auth-service/target/*.jar app.jar
 
 USER paystream
 

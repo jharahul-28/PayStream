@@ -1,19 +1,28 @@
-# Multi-stage build — JDK builder discarded; only JRE in runtime image
+# Multi-stage build — builder image is discarded after compilation
 FROM eclipse-temurin:21-jdk-alpine AS builder
 
 WORKDIR /build
-COPY pom.xml ./pom.xml
-COPY ../pom.xml ../pom.xml
-COPY src ./src
-RUN ./mvnw -f ../pom.xml package -pl paystream-eureka-server -am -DskipTests
 
+# Copy Maven wrapper & root POM for dependency management
+COPY .mvn/ .mvn/
+COPY mvnw pom.xml ./
+
+# Copy eureka-server module
+COPY paystream-eureka-server/ paystream-eureka-server/
+
+# Package eureka-server (clean package using root context)
+RUN chmod +x mvnw && ./mvnw clean package -f paystream-eureka-server/pom.xml -DskipTests
+
+# ---------------------------------------------------------------------------
+# Runtime image — minimal JRE, non-root user
+# ---------------------------------------------------------------------------
 FROM eclipse-temurin:21-jre-alpine
 
 RUN addgroup -S paystream && adduser -S paystream -G paystream
 
 WORKDIR /app
 
-COPY --from=builder /build/target/*.jar app.jar
+COPY --from=builder /build/paystream-eureka-server/target/*.jar app.jar
 
 USER paystream
 
