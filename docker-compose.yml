@@ -210,7 +210,7 @@ services:
 
   eureka-server:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-eureka-server/Dockerfile
     image: paystream/eureka-server:local
     container_name: paystream-eureka
@@ -230,7 +230,7 @@ services:
 
   api-gateway:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-gateway/Dockerfile
     image: paystream/api-gateway:local
     container_name: paystream-gateway
@@ -261,7 +261,7 @@ services:
 
   auth-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-auth-service/Dockerfile
     image: paystream/auth-service:local
     container_name: paystream-auth
@@ -300,7 +300,7 @@ services:
 
   payment-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-payment-service/Dockerfile
     image: paystream/payment-service:local
     container_name: paystream-payment
@@ -341,7 +341,7 @@ services:
 
   wallet-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-wallet-service/Dockerfile
     image: paystream/wallet-service:local
     container_name: paystream-wallet
@@ -382,7 +382,7 @@ services:
 
   ledger-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-ledger-service/Dockerfile
     image: paystream/ledger-service:local
     container_name: paystream-ledger
@@ -436,7 +436,7 @@ services:
 
   notification-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-notification-service/Dockerfile
     image: paystream/notification-service:local
     container_name: paystream-notification
@@ -475,7 +475,7 @@ services:
 
   settlement-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-settlement-service/Dockerfile
     image: paystream/settlement-service:local
     container_name: paystream-settlement
@@ -528,7 +528,7 @@ services:
 
   webhook-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-webhook-service/Dockerfile
     image: paystream/webhook-service:local
     container_name: paystream-webhook
@@ -593,7 +593,7 @@ services:
 
   fraud-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-fraud-service/Dockerfile
     image: paystream/fraud-service:local
     container_name: paystream-fraud
@@ -638,7 +638,7 @@ services:
 
   audit-service:
     build:
-      context: ..
+      context: .
       dockerfile: paystream-audit-service/Dockerfile
     image: paystream/audit-service:local
     container_name: paystream-audit
@@ -694,7 +694,7 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -714,8 +714,8 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
 
