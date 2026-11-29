@@ -67,3 +67,7 @@ failsafe-reports/
 ### OS ###
 .DS_Store
 Thumbs.db
+
+### Local documentation & prompt archives ###
+/doc/
+
