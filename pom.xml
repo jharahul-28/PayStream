@@ -60,6 +60,17 @@
 
         <!-- Resilience4j -->
         <resilience4j.version>2.2.0</resilience4j.version>
+
+        <!-- Kafka & Messaging -->
+        <spring-kafka.version>3.2.4</spring-kafka.version>
+
+        <!-- Observability & Tracing -->
+        <micrometer.version>1.13.6</micrometer.version>
+        <micrometer-tracing.version>1.3.5</micrometer-tracing.version>
+        <opentelemetry.version>1.38.0</opentelemetry.version>
+
+        <!-- Plugins -->
+        <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
     </properties>
 
     <!-- Inherit Spring Boot managed dependencies -->
@@ -124,14 +135,17 @@
             <dependency>
                 <groupId>org.springframework.kafka</groupId>
                 <artifactId>spring-kafka</artifactId>
+                <version>${spring-kafka.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.kafka</groupId>
                 <artifactId>spring-kafka-test</artifactId>
+                <version>${spring-kafka.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testcontainers</groupId>
                 <artifactId>kafka</artifactId>
+                <version>${testcontainers.version}</version>
             </dependency>
 
             <!-- WireMock for tests -->
@@ -145,16 +159,19 @@
             <dependency>
                 <groupId>io.micrometer</groupId>
                 <artifactId>micrometer-core</artifactId>
+                <version>${micrometer.version}</version>
             </dependency>
 
             <!-- Micrometer Tracing (OTel bridge) -->
             <dependency>
                 <groupId>io.micrometer</groupId>
                 <artifactId>micrometer-tracing-bridge-otel</artifactId>
+                <version>${micrometer-tracing.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.opentelemetry</groupId>
                 <artifactId>opentelemetry-exporter-zipkin</artifactId>
+                <version>${opentelemetry.version}</version>
             </dependency>
 
             <!-- ULID generator — no Spring dependency, pure Java -->
@@ -211,6 +228,11 @@
     <build>
         <pluginManagement>
             <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${maven-jar-plugin.version}</version>
+                </plugin>
                 <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
