@@ -116,7 +116,7 @@ public class AuthApplicationService implements AuthUseCase {
 
         // Check Redis-level lockout (faster than DB query)
         Boolean locked = redisTemplate.hasKey(RedisKeys.loginLocked(command.email()));
-        if (locked) {
+        if (Boolean.TRUE.equals(locked)) {
             log.warn("Login blocked — account locked correlationId={} email={}",
                     MDC.get("correlationId"), safeEmail);
             throw new ResponseStatusException(HttpStatus.LOCKED, "Account is temporarily locked");
@@ -157,21 +157,33 @@ public class AuthApplicationService implements AuthUseCase {
             throw AuthException.invalid("Invalid credentials");
         }
 
-        // Successful login — clear failure counters
+        // Successful login — clear failure counters and start a new refresh-token family
         user.resetLoginAttempts();
         userRepository.save(user);
         clearRedisAttempts(command.email());
 
-        return issueTokenPair(user);
+        String familyId = IdGenerator.generate();
+        return issueTokenPair(user, familyId, null, IdGenerator.generate());
     }
 
     // -------------------------------------------------------------------------
     // Refresh
     // -------------------------------------------------------------------------
 
+    /**
+     * Rotates a single-use refresh token within its session family.
+     *
+     * <p>{@code noRollbackFor = AuthException.class} ensures that security
+     * revocations triggered during reuse detection or inactive-account checks
+     * are committed to the database instead of rolled back when returning 401.
+     */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = AuthException.class)
     public AuthResponse refresh(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw AuthException.invalid("Invalid refresh token");
+        }
+
         String tokenHash = hash(rawRefreshToken);
 
         RefreshTokenEntity refreshToken = refreshTokenRepository.findByTokenHash(tokenHash)
@@ -180,21 +192,44 @@ public class AuthApplicationService implements AuthUseCase {
                     return AuthException.invalid("Invalid refresh token");
                 });
 
-        if (refreshToken.getExpiresAt().isBefore(Instant.now())) {
-            log.warn("Refresh failed — token expired userId={} correlationId={}",
-                    refreshToken.getUserId(), MDC.get("correlationId"));
-            throw AuthException.expired();
+        // Reuse detection: any replay of an already-rotated/revoked token compromises the entire family
+        if (refreshToken.isRevoked()) {
+            log.error("SECURITY ALERT: Refresh token reuse detected — revoking token family userId={} familyId={} tokenId={} correlationId={}",
+                    refreshToken.getUserId(), refreshToken.getFamilyId(), refreshToken.getId(), MDC.get("correlationId"));
+            refreshTokenRepository.revokeByFamilyId(refreshToken.getFamilyId());
+            throw AuthException.invalid("Refresh token reuse detected — session revoked");
         }
 
-        // Revoke the used refresh token (rotation — prevents token reuse)
-        refreshToken.revoke();
-        refreshTokenRepository.save(refreshToken);
+        if (refreshToken.getExpiresAt().isBefore(Instant.now())) {
+            log.warn("Refresh failed — token expired userId={} familyId={} correlationId={}",
+                    refreshToken.getUserId(), refreshToken.getFamilyId(), MDC.get("correlationId"));
+            throw AuthException.expired();
+        }
 
         User user = userRepository.findById(refreshToken.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", refreshToken.getUserId()));
 
-        log.info("Token refreshed userId={} correlationId={}", user.getId(), MDC.get("correlationId"));
-        return issueTokenPair(user);
+        if (!user.isActive() || user.isLocked()) {
+            log.warn("Refresh rejected — user inactive or locked userId={} familyId={} correlationId={}",
+                    user.getId(), refreshToken.getFamilyId(), MDC.get("correlationId"));
+            refreshTokenRepository.revokeByFamilyId(refreshToken.getFamilyId());
+            throw AuthException.invalid("Account is not active");
+        }
+
+        // Atomic single-use claim prevents concurrent double-rotation race conditions
+        String nextTokenId = IdGenerator.generate();
+        int updated = refreshTokenRepository.consumeTokenAtomically(
+                refreshToken.getId(), nextTokenId, Instant.now());
+        if (updated == 0) {
+            log.error("SECURITY ALERT: Concurrent refresh token reuse detected — revoking token family userId={} familyId={} tokenId={} correlationId={}",
+                    refreshToken.getUserId(), refreshToken.getFamilyId(), refreshToken.getId(), MDC.get("correlationId"));
+            refreshTokenRepository.revokeByFamilyId(refreshToken.getFamilyId());
+            throw AuthException.invalid("Refresh token reuse detected — session revoked");
+        }
+
+        log.info("Token rotated userId={} familyId={} parentTokenId={} nextTokenId={} correlationId={}",
+                user.getId(), refreshToken.getFamilyId(), refreshToken.getId(), nextTokenId, MDC.get("correlationId"));
+        return issueTokenPair(user, refreshToken.getFamilyId(), refreshToken.getId(), nextTokenId);
     }
 
     // -------------------------------------------------------------------------
@@ -243,17 +278,16 @@ public class AuthApplicationService implements AuthUseCase {
     // Private helpers
     // -------------------------------------------------------------------------
 
-    private AuthResponse issueTokenPair(User user) {
+    private AuthResponse issueTokenPair(User user, String familyId, String parentTokenId, String tokenId) {
         String accessToken  = jwtService.generateAccessToken(user);
         String rawRefresh   = jwtService.generateRefreshToken();
         String refreshHash  = hash(rawRefresh);
+        Instant expiresAt   = Instant.now().plusSeconds(jwtProperties.getRefreshTokenTtlSeconds());
 
-        RefreshTokenEntity refreshEntity = new RefreshTokenEntity(
-                IdGenerator.generate(),
-                user.getId(),
-                refreshHash,
-                Instant.now().plusSeconds(jwtProperties.getRefreshTokenTtlSeconds())
-        );
+        RefreshTokenEntity refreshEntity = (parentTokenId == null)
+                ? RefreshTokenEntity.issueRoot(tokenId, user.getId(), familyId, refreshHash, expiresAt)
+                : RefreshTokenEntity.issueRotated(tokenId, user.getId(), familyId, parentTokenId, refreshHash, expiresAt);
+
         refreshTokenRepository.save(refreshEntity);
 
         return new AuthResponse(
