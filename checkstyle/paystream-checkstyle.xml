@@ -3,11 +3,6 @@
     "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
     "https://checkstyle.org/dtds/configuration_1_3.dtd">
 
-<!--
-  PayStream Checkstyle Configuration
-  Based on Google Java Style with fintech-specific rules.
-  Max line length: 120 (wider than Google's 100 for readability in service code)
--->
 <module name="Checker">
     <property name="severity" value="warning"/>
     <property name="fileExtensions" value="java"/>
